@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 
 class MicBufferRepositoryImpl @Inject constructor(
@@ -26,10 +26,7 @@ class MicBufferRepositoryImpl @Inject constructor(
                 if (isRecording) {
                     audioRecorder.startRecording(applicationContext)
                 } else {
-                    audioRecorder.stopRecording()
-                    flow {
-                        emit(RecordResource.Paused(message = "Recording paused"))
-                    }
+                    flowOf(RecordResource.Paused(message = "Recording paused"))
                 }
             }
 }

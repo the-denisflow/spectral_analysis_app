@@ -9,7 +9,7 @@ class AppLogger @Inject constructor() :Logger  {
     }
 
     override fun error(message: String) {
-        Log.i(TAG, message)
+        Log.e(TAG, message)
     }
 
     companion object {

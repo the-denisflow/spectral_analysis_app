@@ -25,7 +25,7 @@ android {
     }
 
     composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.2"
+        kotlinCompilerExtensionVersion = "1.5.15"
     }
 
     buildTypes {
@@ -67,6 +67,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
 
     implementation("com.google.dagger:hilt-android:2.50")
+   // debugImplementation(libs.leakcanary)
     kapt("com.google.dagger:hilt-android-compiler:2.50")
 
     implementation("com.squareup:javapoet:1.13.0")

@@ -19,13 +19,8 @@ import kotlinx.coroutines.isActive
 class AudioRecorderImpl(
     private val logger: Logger,
 ) : AudioRecorder {
-    private var recorder: AudioRecord? = null
 
     override fun startRecording(activityContext: Context): Flow<RecordResource> = flow {
-        if (recorder != null) {
-            emit(RecordResource.Error("Recorder already started"))
-        }
-
         if (ActivityCompat.checkSelfPermission(
                 activityContext,
                 Manifest.permission.RECORD_AUDIO
@@ -45,7 +40,7 @@ class AudioRecorderImpl(
             return@flow
         }
 
-        recorder = AudioRecord(
+        val recorder = AudioRecord(
             MediaRecorder.AudioSource.MIC,
             sampleRate,
             channel,
@@ -53,31 +48,35 @@ class AudioRecorderImpl(
             minBuf * 2
         )
 
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            logger.error("AudioRecord failed to initialize")
+            recorder.release()
+            emit(RecordResource.Error("Microphone not available"))
+            return@flow
+        }
+
         try {
-            recorder?.startRecording()
+            recorder.startRecording()
             val buf = ShortArray(sampleSize)
 
-            while (currentCoroutineContext().isActive && recorder?.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
-                val read = recorder?.read(buf, 0, buf.size) ?: 0
+            while (currentCoroutineContext().isActive && recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                val read = recorder.read(buf, 0, buf.size)
                 when {
                     read < 0 -> {
                         emit(RecordResource.Error("Microphone read failed ($read)"))
                         break
                     }
-                    read == buf.size -> emit(RecordResource.Success(data = buf))
+                    read == buf.size -> emit(RecordResource.Success(data = buf.copyOf()))
                 }
             }
 
         } finally {
-            stopRecording()
+            if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                recorder.stop()
+            }
+            recorder.release()
         }
     }.flowOn(Dispatchers.IO)
-
-    override fun stopRecording() {
-        recorder?.stop()
-        recorder?.release()
-        recorder = null
-    }
 
     companion object {
         const val sampleRate = 44100

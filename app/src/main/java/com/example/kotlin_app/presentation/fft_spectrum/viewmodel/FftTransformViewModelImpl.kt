@@ -7,6 +7,8 @@ import com.example.kotlin_app.domain.repository.MicBufferRepository
 import com.example.kotlin_app.presentation.fft_spectrum.state.FrequencyUiState
 import com.example.kotlin_app.util.core.common.computation.computeFFT
 import com.example.kotlin_app.util.core.common.computation.findPeakFrequency
+import com.example.kotlin_app.util.core.logging.Logger
+import com.example.kotlin_app.util.core.perf.PerfStats
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,11 +23,14 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
-class FftTransformViewModelImpl @Inject constructor(private val micBufferRepository: MicBufferRepository) :
-    FftTransformViewModel() {
+class FftTransformViewModelImpl @Inject constructor(
+    private val micBufferRepository: MicBufferRepository,
+    logger: Logger,
+) : FftTransformViewModel() {
     private val _isRecording = MutableStateFlow<Boolean>(false)
     private val _uiState = MutableStateFlow<FrequencyUiState>(FrequencyUiState())
     override val uiState: StateFlow<FrequencyUiState> = _uiState.asStateFlow()
+    private val perf = PerfStats(logger)
 
     init {
         getTransformedData()
@@ -35,15 +40,22 @@ class FftTransformViewModelImpl @Inject constructor(private val micBufferReposit
         // todo implement the fft transform in use case
         micBufferRepository.getMicBuffer()
             .filterIsInstance<RecordResource.Success>()
-            .map { it.data.copyOf() }
+            .map { it.data }
             .map { data ->
                 withContext(Dispatchers.IO) {
-                    computeFFT(data, AudioRecorderImpl.sampleRate.toDouble())
+                    val t0 = System.nanoTime()
+                    val spectrum = computeFFT(data, AudioRecorderImpl.sampleRate.toDouble())
+                    perf.addFft(System.nanoTime() - t0)
+                    spectrum
                 }
             }
             .onEach {
-                _uiState.value =
-                    FrequencyUiState(isRecording = true, frequecy = findPeakFrequency(it))
+                val t0 = System.nanoTime()
+                val peak = findPeakFrequency(it)
+                perf.addPeak(System.nanoTime() - t0)
+
+                _uiState.value = FrequencyUiState(isRecording = true, frequecy = peak)
+                perf.frameDone()
             }
             .launchIn(viewModelScope)
     }
