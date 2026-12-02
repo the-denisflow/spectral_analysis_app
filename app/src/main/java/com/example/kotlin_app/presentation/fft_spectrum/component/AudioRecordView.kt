@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.kotlin_app.presentation.fft_spectrum.state.FrequencyUiState
+import java.util.Locale
 
 @Composable
 fun AudioRecordView(
@@ -37,7 +38,7 @@ fun AudioRecordView(
 
         ) {
             Text(
-                text = if (frequencyState.frequecy != null) "${frequencyState.frequecy}" else "__",
+                text = frequencyState.frequecy?.let { String.format(Locale.US, "%.1f", it) } ?: "__",
                 fontSize = Dimens.FREQUENCY_TEXT_FONT_SIZE
             )
             Text(
@@ -46,13 +47,22 @@ fun AudioRecordView(
             )
         }
 
+        FftGraph(
+            spectrumDb = frequencyState.spectrumDb,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(Dimens.SPECTRUM_GRAPH_HEIGHT)
+                .padding(horizontal = Dimens.SPECTRUM_GRAPH_MARGIN)
+        )
+
         Button(
             onClick = { onClickListener() },
             modifier = Modifier
+                .padding(top = Dimens.QUENCY_TEXT_MARGIN)
                 .width(Dimens.STARTBUTTON_WIDTH)
                 .height(Dimens.STARTBUTTON_HEIGHT)
         ) {
-            Text(text = if (!frequencyState.isRecording) "Start" else "Pause", color = Color.Black, fontSize = Dimens.STARTBUTTON_FONT_SIZE)
+                Text(text = if (!frequencyState.isRecording) "Record" else "Pause", color = Color.Black, fontSize = Dimens.STARTBUTTON_FONT_SIZE)
         }
     }
 }

@@ -31,6 +31,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // For local testing only: sign release with the debug key so it can be installed.
+            // Replace with a real release key before publishing.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

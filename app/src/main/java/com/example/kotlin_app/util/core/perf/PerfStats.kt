@@ -31,7 +31,6 @@ class PerfStats(
     fun addPeak(ns: Long) {
         peakNs += ns
     }
-
     fun frameDone() {
         if (++frames < reportEvery) return
 

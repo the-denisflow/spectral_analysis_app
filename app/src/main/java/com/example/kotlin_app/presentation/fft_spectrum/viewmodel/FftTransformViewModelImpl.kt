@@ -5,8 +5,9 @@ import com.example.kotlin_app.data.datasource.audio.AudioRecorderImpl
 import com.example.kotlin_app.util.core.common.resource.RecordResource
 import com.example.kotlin_app.domain.repository.MicBufferRepository
 import com.example.kotlin_app.presentation.fft_spectrum.state.FrequencyUiState
-import com.example.kotlin_app.util.core.common.computation.computeFFT
+import com.example.kotlin_app.util.core.common.computation.FftCalculator
 import com.example.kotlin_app.util.core.common.computation.findPeakFrequency
+import com.example.kotlin_app.util.core.common.computation.magnitudesToDb
 import com.example.kotlin_app.util.core.logging.Logger
 import com.example.kotlin_app.util.core.perf.PerfStats
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,6 +32,7 @@ class FftTransformViewModelImpl @Inject constructor(
     private val _uiState = MutableStateFlow<FrequencyUiState>(FrequencyUiState())
     override val uiState: StateFlow<FrequencyUiState> = _uiState.asStateFlow()
     private val perf = PerfStats(logger)
+    private val fftCalculator = FftCalculator(AudioRecorderImpl.sampleSize)
 
     init {
         getTransformedData()
@@ -44,17 +46,24 @@ class FftTransformViewModelImpl @Inject constructor(
             .map { data ->
                 withContext(Dispatchers.IO) {
                     val t0 = System.nanoTime()
-                    val spectrum = computeFFT(data, AudioRecorderImpl.sampleRate.toDouble())
+                    val spectrum = fftCalculator.compute(data, AudioRecorderImpl.sampleRate.toDouble())
                     perf.addFft(System.nanoTime() - t0)
-                    spectrum
+                    // Converted here, off the main thread, so the UI only has to draw it.
+                    val spectrumDb = magnitudesToDb(spectrum.magnitudes, AudioRecorderImpl.sampleSize)
+                    spectrum to spectrumDb
                 }
             }
-            .onEach {
+            .onEach { (spectrum, spectrumDb) ->
                 val t0 = System.nanoTime()
-                val peak = findPeakFrequency(it)
+                val peak = findPeakFrequency(spectrum)
                 perf.addPeak(System.nanoTime() - t0)
 
-                _uiState.value = FrequencyUiState(isRecording = true, frequecy = peak)
+                _uiState.value = FrequencyUiState(
+                    isRecording = true,
+                    frequecy = peak,
+                    spectrumDb = spectrumDb,
+                    binWidthHz = spectrum.frequencies[1] - spectrum.frequencies[0],
+                )
                 perf.frameDone()
             }
             .launchIn(viewModelScope)
